@@ -672,6 +672,50 @@ describe('Vapor RouterView', () => {
       await nextTick()
       expect(dom()).toBe('side')
     })
+
+    it('syncs route props after a detached host is appended to document.body', async () => {
+      const User = defineVaporComponent({
+        props: { id: String },
+        render: compileVapor('<p>U:{{ $props.id }}</p>'),
+      })
+      const detached = document.createElement('div')
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/user/:id', component: User, props: true },
+          { path: '/other', component: staticPage('Other') },
+        ],
+      })
+      app = createVaporApp(
+        defineVaporComponent({
+          render: compileVapor(
+            `<RouterView v-slot="{ Component }">
+              <KeepAlive><component :is="Component" /></KeepAlive>
+            </RouterView>`
+          ),
+        })
+      )
+      app.use(router)
+      app.component('RouterView', RouterView)
+      app.component('KeepAlive', VaporKeepAlive)
+      await router.push('/user/1')
+      app.mount(detached)
+      await nextTick()
+      expect(detached.textContent?.trim()).toBe('U:1')
+
+      host.appendChild(detached)
+      await router.push('/user/2')
+      await nextTick()
+      await nextTick()
+      expect(detached.textContent?.trim()).toBe('U:2')
+
+      await router.push('/other')
+      await nextTick()
+      await router.push('/user/3')
+      await nextTick()
+      await nextTick()
+      expect(detached.textContent?.trim()).toBe('U:3')
+    })
   })
 
   describe('onRouteRendered', () => {

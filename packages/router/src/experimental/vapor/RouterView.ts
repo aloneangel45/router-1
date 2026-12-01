@@ -91,7 +91,7 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
     // current active view state checked by settleView
     let view: ViewState | undefined
     let lastComponent: VaporComponent | undefined
-    let activeRoot: Node | undefined
+    let mountContainer: Node | undefined
     let tick = 0
     const syncTick = shallowRef(0)
 
@@ -165,13 +165,15 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
             }
           }
           const isActiveWrapper = () => {
-            if (!state.mounted) {
-              return view === state && !state.deactivated
+            if (view === state && !state.deactivated) {
+              return true
             }
-            const root = activeRoot && findBlockNode(instance)?.getRootNode()
-            return root
-              ? root === activeRoot
-              : view === state && !state.deactivated
+            if (!state.mounted) {
+              return false
+            }
+            const liveRoot = mountContainer?.getRootNode()
+            const nodeRoot = findBlockNode(instance)?.getRootNode()
+            return !!(liveRoot && nodeRoot && nodeRoot === liveRoot)
           }
           watch(
             [routeToDisplay, matchedRouteRef, () => props.name, syncTick],
@@ -205,8 +207,9 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
             : instance.exposed
           if (exposed) expose(exposed)
           onMounted(() => {
-            if (!activeRoot) {
-              activeRoot = findBlockNode(instance)?.getRootNode()
+            const node = findBlockNode(instance)
+            if (node?.parentNode) {
+              mountContainer = node.parentNode
             }
             if (!interop) {
               state.mounted = true
@@ -230,6 +233,10 @@ export const RouterViewImpl = /*#__PURE__*/ defineVaporComponent({
             settleView()
           }
           onActivated(() => {
+            const node = findBlockNode(instance)
+            if (node?.parentNode) {
+              mountContainer = node.parentNode
+            }
             state.deactivated = false
             view = state
             setRef(instance, childRef)
